@@ -234,6 +234,15 @@ a block quote
     expected = doc(para("Code: <code>text</code>"))
     assert_equal expected, doc
 
+    assert_equal "<code>text</code>", @parser.code("  \ttext\t  ")
+    assert_equal "<code> \n </code>", @parser.code(" \n ")
+
+    long_space = " " * 20_000 + "!"
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_equal "<code>#{long_space}</code>", @parser.code(long_space)
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    assert_operator elapsed, :<, 0.5
+
     doc = parse "Code: ` text\t`"
     expected = doc(para("Code: <code> text\t</code>"))
     assert_equal expected, doc
