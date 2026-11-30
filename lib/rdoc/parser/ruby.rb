@@ -160,6 +160,7 @@ module RDoc
         @singleton = false
         @in_proc_block = false
         @doc_state = :startdoc
+        @new_visibilities = {}.compare_by_identity
       end
 
       # Applies document control directives (:startdoc:, :stopdoc: and :enddoc:)
@@ -561,6 +562,8 @@ module RDoc
       # Handles `public :foo, :bar` `private :foo, :bar` and `protected :foo, :bar`
 
       def change_method_visibility(names, visibility, singleton: @singleton)
+        # `::new` exists even when `initialize` is defined later or not at all
+        @new_visibilities[@container] = visibility if singleton && names.include?('new')
         new_methods = []
         @container.methods_matching(names, singleton) do |m|
           if m.parent != @container
@@ -752,7 +755,7 @@ module RDoc
         else
           meth.name = 'new'
           meth.singleton = true
-          meth.visibility = :public
+          meth.visibility = @new_visibilities.fetch(container, :public)
         end
       end
 
