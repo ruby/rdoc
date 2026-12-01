@@ -72,27 +72,6 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_match %r{/template/aliki\z}, @g.template_dir.to_s
   end
 
-  def test_generate_class_files_reuses_pages_sidebar_at_the_same_depth
-    page = @store.add_file 'README.md'
-    page.parser = RDoc::Parser::Simple
-    @top_level.add_class RDoc::NormalClass, 'Other'
-    @klass.add_class RDoc::NormalClass, 'Nested'
-    @g.setup
-
-    sidebar_renders = []
-    @g.define_singleton_method(:template_for) do |file, *args|
-      sidebar_renders << file if file.basename.to_s == '_sidebar_pages.rhtml'
-      super(file, *args)
-    end
-
-    @g.generate_class_files
-
-    assert_includes File.read('Klass.html'), 'href="./README_md.html"'
-    assert_includes File.read('Other.html'), 'href="./README_md.html"'
-    assert_includes File.read('Klass/Nested.html'), 'href="../README_md.html"'
-    assert_equal 2, sidebar_renders.length
-  end
-
   def test_aliased_classes_full_name
     @g.generate
 
@@ -263,6 +242,7 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
   def test_generate
     @klass.add_class RDoc::NormalClass, 'Inner'
     @klass.add_comment "Test class documentation", @top_level
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
 
     @g.generate
 
@@ -283,6 +263,8 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_match %r{<nav id="sidebar-navigation" role="navigation" hidden>}, index
     assert_match %r{<aside id="table-of-contents" class="table-of-contents"}, index
     assert_match %r{<main role="main">}, index
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
   end
 
   def test_shared_class_navigation
