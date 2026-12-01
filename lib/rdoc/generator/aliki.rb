@@ -45,6 +45,25 @@ module RDoc
         raise
       end
 
+      #: () -> void
+      def generate_class_files
+        @pages_sidebar_by_prefix = {}
+        super
+      ensure
+        @pages_sidebar_by_prefix = nil
+      end
+
+      #: (String) -> String
+      def render(file_name)
+        if file_name == '_sidebar_pages.rhtml' && @pages_sidebar_by_prefix
+          # Class pages at the same depth have identical relative sidebar links.
+          rel_prefix = @context.local_variable_get(:rel_prefix)
+          return @pages_sidebar_by_prefix[rel_prefix] ||= super
+        end
+
+        super
+      end
+
       ##
       # Copy only the static assets required by the Aliki theme. Unlike Darkfish we
       # don't ship embedded fonts or image sprites, so limit the asset list to keep
