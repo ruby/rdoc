@@ -392,11 +392,10 @@ module RDoc
       if !sig && method_attr.name == 'new' && method_attr.singleton
         initializer_signatures = @rbs_signatures["#{cm.full_name}#initialize"]
         if initializer_signatures
-          require 'rbs'
+          require_relative 'rbs_helper'
           instance_type = RBS::Parser.parse_type(cm.full_name)
           sig = initializer_signatures.map do |line|
-            method_type = RBS::Parser.parse_method_type(line)
-            method_type.update(type: method_type.type.with_return_type(instance_type)).to_s
+            RbsHelper.constructor_signature(RBS::Parser.parse_method_type(line), instance_type)
           end
         end
       end
