@@ -388,9 +388,17 @@ module RDoc
       key = method_attr.singleton ? "#{cm.full_name}.#{method_attr.name}" : "#{cm.full_name}##{method_attr.name}"
       sig = @rbs_signatures[key]
 
-      # RBS keys constructors as #initialize, but RDoc renames them to .new
+      # Use #initialize's arguments for .new, which returns an instance of the class.
       if !sig && method_attr.name == 'new' && method_attr.singleton
-        sig = @rbs_signatures["#{cm.full_name}#initialize"]
+        initializer_signatures = @rbs_signatures["#{cm.full_name}#initialize"]
+        if initializer_signatures
+          require 'rbs'
+          instance_type = RBS::Parser.parse_type(cm.full_name)
+          sig = initializer_signatures.map do |line|
+            method_type = RBS::Parser.parse_method_type(line)
+            method_type.update(type: method_type.type.with_return_type(instance_type)).to_s
+          end
+        end
       end
 
       # For aliases, fall through to the canonical method (its inline #:

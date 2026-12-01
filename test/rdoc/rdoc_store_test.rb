@@ -1379,11 +1379,30 @@ class RDocStoreTest < XrefTestCase
     ctor.record_location @top_level
     @klass.add_method ctor
 
+    initializer = RDoc::AnyMethod.new 'initialize'
+    initializer.record_location @top_level
+    @klass.add_method initializer
+    initializer_signatures = ['(String name) -> void', '() { () -> void } -> void']
+
     @s.merge_rbs_signatures(
-      'Object#initialize' => ['(String name) -> void']
+      'Object#initialize' => initializer_signatures
     )
 
-    assert_equal ['(String name) -> void'], @s.rbs_signature_for(ctor)
+    assert_equal ['(String name) -> Object', '() { () -> void } -> Object'], @s.rbs_signature_for(ctor)
+    assert_equal initializer_signatures, @s.rbs_signature_for(initializer)
+  end
+
+  def test_merge_rbs_signatures_explicit_constructor
+    ctor = RDoc::AnyMethod.new 'new', singleton: true
+    ctor.record_location @top_level
+    @klass.add_method ctor
+
+    @s.merge_rbs_signatures(
+      'Object#initialize' => ['(String name) -> void'],
+      'Object.new' => ['() -> String']
+    )
+
+    assert_equal ['() -> String'], @s.rbs_signature_for(ctor)
   end
 
   def test_merge_rbs_signatures_clears_signatures_removed_in_subsequent_merge
