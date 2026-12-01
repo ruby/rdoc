@@ -47,21 +47,10 @@ module RDoc
 
       #: () -> void
       def generate_class_files
-        @pages_sidebar_by_prefix = {}
+        @pages_sidebar_by_prefix = Hash.new { |cache, prefix| cache[prefix] = render('_sidebar_pages.rhtml') }
         super
       ensure
         @pages_sidebar_by_prefix = nil
-      end
-
-      #: (String) -> String
-      def render(file_name)
-        if file_name == '_sidebar_pages.rhtml' && @pages_sidebar_by_prefix
-          # Class pages at the same depth have identical relative sidebar links.
-          rel_prefix = @context.local_variable_get(:rel_prefix)
-          return @pages_sidebar_by_prefix[rel_prefix] ||= super
-        end
-
-        super
       end
 
       ##

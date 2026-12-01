@@ -4,7 +4,7 @@
 <%= render '_sidebar_toggle.rhtml' %>
 
 <nav id="sidebar-navigation" role="navigation" hidden>
-  <%= render '_sidebar_pages.rhtml' %>
+  <%= @pages_sidebar_by_prefix&.[](rel_prefix) || render('_sidebar_pages.rhtml') %>
   <%= render '_sidebar_sections.rhtml' %>
   <%= render '_sidebar_ancestors.rhtml' %>
   <%= render '_sidebar_includes.rhtml' %>
