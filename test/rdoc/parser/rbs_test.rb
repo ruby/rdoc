@@ -245,7 +245,6 @@ class RDocParserRBSTest < RDoc::TestCase
       class Sample
         # Build a sample.
         def initialize: (String name) -> void
-                      | () { () -> void } -> void
       end
 
       class PrivateSample
@@ -257,7 +256,7 @@ class RDocParserRBSTest < RDoc::TestCase
     constructor = sample.find_method 'new', true
 
     assert_not_nil constructor
-    assert_equal ['(String name) -> Sample', '() { () -> void } -> Sample'], constructor.type_signature_lines
+    assert_equal ['(String name) -> void'], constructor.type_signature_lines
     assert_equal 'Build a sample.', constructor.comment.text.strip
     assert_equal :public, constructor.visibility
     assert_nil sample.find_method('initialize', false)
@@ -265,29 +264,6 @@ class RDocParserRBSTest < RDoc::TestCase
     private_sample = @store.find_class_named 'PrivateSample'
     private_constructor = private_sample.find_method 'new', true
     assert_equal :public, private_constructor.visibility
-  end
-
-  def test_scan_prefers_explicit_new_signatures_in_either_order
-    util_parser(<<~RBS).scan
-      class InitializerFirst
-        def initialize: (String name) -> void
-      end
-
-      class ExplicitFirst
-        def self.new: () -> Integer
-        def initialize: (String name) -> void
-      end
-    RBS
-
-    other_file = @store.add_file 'other.rbs'
-    RDoc::Parser::RBS.new(other_file, <<~RBS, @options, @stats).scan
-      class InitializerFirst
-        def self.new: () -> String
-      end
-    RBS
-
-    assert_equal ['() -> String'], @store.find_class_named('InitializerFirst').find_method('new', true).type_signature_lines
-    assert_equal ['() -> Integer'], @store.find_class_named('ExplicitFirst').find_method('new', true).type_signature_lines
   end
 
   def util_parser(content)

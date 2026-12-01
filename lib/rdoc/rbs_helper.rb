@@ -35,13 +35,6 @@ module RDoc
       end
 
       ##
-      # Uses an initializer's arguments and block for a constructor signature.
-      #: (RBS::MethodType, RBS::Types::t) -> String
-      def constructor_signature(method_type, instance_type)
-        method_type.update(type: method_type.type.with_return_type(instance_type)).to_s
-      end
-
-      ##
       # Loads RBS signatures from the given directories.
       # Returns a Hash mapping "ClassName#method_name" => ["type sig string", ...].
 

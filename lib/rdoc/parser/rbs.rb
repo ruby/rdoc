@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../rbs_helper'
+require 'rbs'
 
 module RDoc
   class Parser
@@ -242,41 +242,28 @@ module RDoc
 
       def parse_method_decl(decl, context)
         comment = rdoc_comment_for decl
-        initializer = rbs_constructor_decl?(decl)
-        type_signature_lines = if initializer
-          instance_type = ::RBS::Parser.parse_type(context.full_name)
-          decl.overloads.map { |overload| RbsHelper.constructor_signature(overload.method_type, instance_type) }
-        else
-          decl.overloads.map { |overload| overload.method_type.to_s }
-        end
+        type_signature_lines = decl.overloads.map { |overload| overload.method_type.to_s }
         method_name = rdoc_method_name(decl)
         singleton = rdoc_method_singleton?(decl)
         visibility = rdoc_method_visibility(decl)
 
         if method = context.find_method(method_name, singleton)
-          # Replace only the signature derived from initialize, not an inline or explicit signature.
-          if !initializer && method.metadata.delete(:rbs_initializer_signature)&.equal?(method.type_signature_lines)
-            method.type_signature_lines = type_signature_lines
-          end
           merge_documentation method, comment, type_signature_lines
-        else
-          method = AnyMethod.new method_name, singleton: singleton
-          record_object_location method, decl.location
-          method.type_signature_lines = type_signature_lines
-
-          if loc = decl.location
-            method.start_collecting_tokens :ruby
-            method.add_token line_no: loc.start_line, char_no: 1, text: loc.source
-          end
-
-          method.comment = comment if comment
-          method.visibility = visibility if visibility
-          context.add_method method
+          return
         end
 
-        if initializer && method.type_signature_lines.equal?(type_signature_lines)
-          method.metadata[:rbs_initializer_signature] = type_signature_lines
+        method = AnyMethod.new method_name, singleton: singleton
+        record_object_location method, decl.location
+        method.type_signature_lines = type_signature_lines
+
+        if loc = decl.location
+          method.start_collecting_tokens :ruby
+          method.add_token line_no: loc.start_line, char_no: 1, text: loc.source
         end
+
+        method.comment = comment if comment
+        method.visibility = visibility if visibility
+        context.add_method method
       end
 
       def parse_module_decl(decl, context)
