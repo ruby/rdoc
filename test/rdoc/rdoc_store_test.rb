@@ -1375,33 +1375,15 @@ class RDocStoreTest < XrefTestCase
   end
 
   def test_merge_rbs_signatures_constructor
-    ctor = RDoc::AnyMethod.new 'new', singleton: true
-    ctor.record_location @top_level
-    @klass.add_method ctor
-
-    initializer = RDoc::AnyMethod.new 'initialize'
-    initializer.record_location @top_level
-    @klass.add_method initializer
-    initializer_signatures = ['(String name) -> void', '() { () -> void } -> void']
-
-    @s.merge_rbs_signatures(
-      'Object#initialize' => initializer_signatures
-    )
+    ctor = @klass.add_method RDoc::AnyMethod.new('new', singleton: true)
+    initializer = @klass.add_method RDoc::AnyMethod.new('initialize')
+    signatures = { 'Object#initialize' => ['(String name) -> void', '() { () -> void } -> void'] }
+    @s.merge_rbs_signatures(signatures)
 
     assert_equal ['(String name) -> Object', '() { () -> void } -> Object'], @s.rbs_signature_for(ctor)
-    assert_equal initializer_signatures, @s.rbs_signature_for(initializer)
-  end
+    assert_equal signatures.fetch('Object#initialize'), @s.rbs_signature_for(initializer)
 
-  def test_merge_rbs_signatures_explicit_constructor
-    ctor = RDoc::AnyMethod.new 'new', singleton: true
-    ctor.record_location @top_level
-    @klass.add_method ctor
-
-    @s.merge_rbs_signatures(
-      'Object#initialize' => ['(String name) -> void'],
-      'Object.new' => ['() -> String']
-    )
-
+    @s.merge_rbs_signatures(signatures.merge('Object.new' => ['() -> String']))
     assert_equal ['() -> String'], @s.rbs_signature_for(ctor)
   end
 
