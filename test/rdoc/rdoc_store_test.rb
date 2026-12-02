@@ -1387,6 +1387,14 @@ class RDocStoreTest < XrefTestCase
     assert_equal ['() -> String'], @s.rbs_signature_for(ctor)
   end
 
+  def test_merge_rbs_signatures_constructor_with_shadowed_class_name
+    klass = @top_level.add_class RDoc::NormalClass, 'T'
+    ctor = klass.add_method RDoc::AnyMethod.new('new', singleton: true)
+    @s.merge_rbs_signatures('T#initialize' => ['[T] (T value) -> void', '() -> void'])
+
+    assert_equal ['[T] (T value) -> ::T', '() -> T'], @s.rbs_signature_for(ctor)
+  end
+
   def test_merge_rbs_signatures_clears_signatures_removed_in_subsequent_merge
     @s.merge_rbs_signatures(
       'Object#method' => ['() -> String']

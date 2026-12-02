@@ -393,10 +393,15 @@ module RDoc
         initializer_signatures = @rbs_signatures["#{cm.full_name}#initialize"]
         if initializer_signatures
           require 'rbs'
-          instance_type = RBS::Parser.parse_type(cm.full_name)
+          class_name = cm.full_name
+          instance_type = RBS::Parser.parse_type(class_name)
           sig = initializer_signatures.map do |line|
             method_type = RBS::Parser.parse_method_type(line)
-            method_type.update(type: method_type.type.with_return_type(instance_type)).to_s
+            return_type = instance_type
+            if method_type.type_params.any? { |param| param.name.to_s == class_name }
+              return_type = RBS::Parser.parse_type("::#{class_name}")
+            end
+            method_type.update(type: method_type.type.with_return_type(return_type)).to_s
           end
         end
       end
