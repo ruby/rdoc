@@ -161,6 +161,11 @@ module RDoc
 
     private
 
+      #: (Pathname) -> String
+      def render_pages_sidebar(rel_prefix)
+        @pages_sidebar_by_prefix&.[](rel_prefix) || render('_sidebar_pages.rhtml')
+      end
+
       def template_encoding
         ::Encoding::UTF_8
       end

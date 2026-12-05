@@ -267,6 +267,20 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
   end
 
+  def test_generate_class_after_failed_batch_renders_fresh_pages_sidebar
+    @klass.add_class RDoc::NormalClass, 'Inner'
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
+    FileUtils.mkdir_p 'Klass/Inner.html'
+
+    assert_raise(RDoc::Error) { @g.generate }
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+
+    @options.main_page = 'README.md'
+    @g.generate_class @klass
+
+    refute_includes File.binread('Klass.html'), 'href="./README_md.html"'
+  end
+
   def test_shared_class_navigation
     @klass.add_class RDoc::NormalClass, 'Inner'
     @g.generate
