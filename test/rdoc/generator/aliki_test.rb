@@ -242,6 +242,7 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
   def test_generate
     @klass.add_class RDoc::NormalClass, 'Inner'
     @klass.add_comment "Test class documentation", @top_level
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
 
     @g.generate
 
@@ -262,6 +263,22 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_match %r{<nav id="sidebar-navigation" role="navigation" hidden>}, index
     assert_match %r{<aside id="table-of-contents" class="table-of-contents"}, index
     assert_match %r{<main role="main">}, index
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
+  end
+
+  def test_generate_class_after_failed_batch_renders_fresh_pages_sidebar
+    @klass.add_class RDoc::NormalClass, 'Inner'
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
+    FileUtils.mkdir_p 'Klass/Inner.html'
+
+    assert_raise(RDoc::Error) { @g.generate }
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+
+    @options.main_page = 'README.md'
+    @g.generate_class @klass
+
+    refute_includes File.binread('Klass.html'), 'href="./README_md.html"'
   end
 
   def test_generate_method_source_ids_distinguish_class_and_instance_methods
