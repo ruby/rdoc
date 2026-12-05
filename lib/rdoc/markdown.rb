@@ -904,12 +904,42 @@ class RDoc::Markdown
   # Wraps `text` in code markup for rdoc inline formatting
 
   def code text
-    # trim even spaces
-    text = $2 while /\A( +|\t+)(.*)\1\z/ =~ text
+    text = trim_even_space_margin(text)
     # escape unescaped backslash at the end
     backslash_at_end = "\\" if /(?<!\\)(?:\\\\)*\\\z/.match?(text)
     "<code>#{text}#{backslash_at_end}</code>"
   end
+
+  ##
+  # Removes a matching space or tab margin from +text+.
+  #
+  # A newline is left untouched: the previous expression used <tt>.</tt>, which
+  # does not cross newlines. The walk is linear so a long run of spaces in an
+  # inline code span does not backtrack.
+
+  def trim_even_space_margin text
+    return text if text.include?("\n")
+
+    start = 0
+    finish = text.bytesize
+    while start < finish
+      char = text.getbyte(start)
+      break unless char == 0x20 || char == 0x09
+
+      lead = start
+      lead += 1 while lead < finish && text.getbyte(lead) == char
+      trail = finish
+      trail -= 1 while trail > start && text.getbyte(trail - 1) == char
+      run = [lead - start, finish - trail, (finish - start) / 2].min
+      break if run.zero?
+
+      start += run
+      finish -= run
+    end
+
+    text.byteslice(start, finish - start)
+  end
+  private :trim_even_space_margin
 
   ##
   # Parses inline markdown in table cells
