@@ -71,7 +71,7 @@
       </header>
       <dl>
       <%- constants.each do |const| %>
-        <dt id="<%= const.name %>"><%= const.name %></dt>
+        <dt id="<%= const.name %>" class="anchor-link"><%= const.name %></dt>
         <%- if const.comment %>
         <dd>
           <%- if const.mixin_from %>
