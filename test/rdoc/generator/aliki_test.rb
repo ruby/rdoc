@@ -267,6 +267,28 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
   end
 
+  def test_generate_class_files_reuses_pages_sidebar_by_prefix
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
+    other = @top_level.add_class RDoc::NormalClass, 'Other'
+    @klass.add_class RDoc::NormalClass, 'Inner'
+    other.add_class RDoc::NormalClass, 'Inner'
+    @g.setup
+
+    sidebar_renders = 0
+    @g.define_singleton_method(:render) do |file_name|
+      sidebar_renders += 1 if file_name == '_sidebar_pages.rhtml'
+      super(file_name)
+    end
+
+    @g.generate_class_files
+
+    assert_equal 2, sidebar_renders
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Other.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
+    assert_includes File.binread('Other/Inner.html'), 'href="../README_md.html"'
+  end
+
   def test_generate_class_after_failed_batch_renders_fresh_pages_sidebar
     @klass.add_class RDoc::NormalClass, 'Inner'
     @store.add_file('README.md').parser = RDoc::Parser::Simple
