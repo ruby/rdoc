@@ -887,7 +887,23 @@ class RDoc::Markdown
 
   def code text
     # trim even spaces
-    text = $2 while /\A( +|\t+)(.*)\1\z/ =~ text
+    unless text.include?("\n")
+      s = 0
+      e = text.bytesize
+      while s < e
+        ch = text.getbyte(s)
+        break unless ch == 0x20 || ch == 0x09
+        lead = s
+        lead += 1 while lead < e && text.getbyte(lead) == ch
+        trail = e
+        trail -= 1 while trail > s && text.getbyte(trail - 1) == ch
+        run = [lead - s, e - trail, (e - s) / 2].min
+        break if run.zero?
+        s += run
+        e -= run
+      end
+      text = text.byteslice(s, e - s)
+    end
     # escape unescaped backslash at the end
     backslash_at_end = "\\" if /(?<!\\)(?:\\\\)*\\\z/.match?(text)
     "<code>#{text}#{backslash_at_end}</code>"

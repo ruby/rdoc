@@ -236,6 +236,27 @@ a block quote
     assert_equal expected, doc
   end
 
+  def test_parse_code_space_margin
+    assert_equal "<code>text</code>", @parser.code("  \ttext\t  ")
+    assert_equal "<code> \n </code>", @parser.code(" \n ")
+  end
+
+  def test_parse_code_with_long_space_run
+    spaces = " " * 20_000
+
+    expected = doc(para("<code>#{spaces}!</code>"))
+
+    assert_equal expected, parse("`#{spaces}!`")
+  end
+
+  def test_parse_code_with_only_long_space_run
+    spaces = " " * 100_000
+
+    expected = doc(para("<code></code>"))
+
+    assert_equal expected, parse("`#{spaces}`")
+  end
+
   def test_parse_code_github
     doc = <<-MD
 Example:
