@@ -100,6 +100,17 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_include content, '<h3 id="public-instance-utilities-methods">'
   end
 
+  def test_constant_anchors_clear_sticky_header
+    @klass.add_constant RDoc::Constant.new('FOO', '1', '')
+
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    # .anchor-link:target carries the scroll-margin-top that offsets the header
+    assert_include content, '<dt id="FOO" class="anchor-link">FOO</dt>'
+  end
+
   def test_write_style_sheet_copies_css_and_js_only
     @g.generate
 
