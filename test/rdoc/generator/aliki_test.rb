@@ -91,6 +91,8 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
 
     content = File.binread('Klass.html')
 
+    assert_not_include content, 'href="#untitled"'
+    assert_include content, '<li><a href="#utilities">Utilities</a></li>'
     assert_include content, '<h2 id="untitled-constants">'
     assert_include content, '<h2 id="untitled-attributes">'
     assert_include content, '<h2 id="public-instance-untitled-methods">'
