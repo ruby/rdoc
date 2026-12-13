@@ -33,9 +33,18 @@ end
 
 task "coverage" do
   cov = []
-  e = IO.popen([FileUtils::RUBY, "-I./lib", "exe/rdoc", "-C"], &:read)
-  e.scan(/^ *# in file (?<loc>.*)\n *(?<code>.*)|^ *(?<code>.*\S) *# in file (?<loc>.*)/) do
-    cov << "%s: %s\n" % $~.values_at(:loc, :code)
+  file = nil
+  e = IO.popen([FileUtils::RUBY, "-I./lib", "exe/rdoc", "-C", "--quiet"], &:read)
+  # The report groups items under a "path:" line, then a "  Type:" line:
+  #     RDoc::Foo#bar lib/rdoc/foo.rb:12
+  # A class has no location after its name, so use the file it is listed under.
+  e.each_line(chomp: true) do |line|
+    case line
+    when /\A(\S.*):\z/
+      file = $1
+    when /\A {4}(?<name>\S+)(?: +(?<loc>\S+:\d+))?\z/
+      cov << "%s: %s\n" % [$~[:loc] || file, $~[:name]]
+    end
   end
   cov.sort!
   puts cov
