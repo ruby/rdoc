@@ -1,13 +1,14 @@
-begin
-  require_relative "lib/rdoc/version"
-rescue LoadError
-  # for Ruby repository
-  require_relative "version"
-end
+# Read the version instead of requiring version.rb. Defining RDoc::VERSION
+# here makes an installed rdoc's RubyGems plugin warn "already initialized
+# constant" when it is loaded later in the same process (bundle install).
+version_file = ["lib/rdoc/version.rb", "version.rb"] # "version.rb" for Ruby repository
+  .map { |file| File.join(__dir__, file) }
+  .find { |path| File.exist?(path) }
+version = File.read(version_file)[/^\s*VERSION\s*=\s*(["'])(.+?)\1/, 2]
 
 Gem::Specification.new do |s|
   s.name = "rdoc"
-  s.version = RDoc::VERSION
+  s.version = version
 
   s.authors = [
     "Eric Hodel",
