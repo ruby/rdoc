@@ -253,6 +253,7 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
   def test_generate
     @klass.add_class RDoc::NormalClass, 'Inner'
     @klass.add_comment "Test class documentation", @top_level
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
 
     @g.generate
 
@@ -273,6 +274,44 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_match %r{<nav id="sidebar-navigation" role="navigation" hidden>}, index
     assert_match %r{<aside id="table-of-contents" class="table-of-contents"}, index
     assert_match %r{<main role="main">}, index
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
+  end
+
+  def test_generate_class_files_reuses_pages_sidebar_by_prefix
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
+    other = @top_level.add_class RDoc::NormalClass, 'Other'
+    @klass.add_class RDoc::NormalClass, 'Inner'
+    other.add_class RDoc::NormalClass, 'Inner'
+    @g.setup
+
+    sidebar_renders = 0
+    @g.define_singleton_method(:render) do |file_name|
+      sidebar_renders += 1 if file_name == '_sidebar_pages.rhtml'
+      super(file_name)
+    end
+
+    @g.generate_class_files
+
+    assert_equal 2, sidebar_renders
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Other.html'), 'href="./README_md.html"'
+    assert_includes File.binread('Klass/Inner.html'), 'href="../README_md.html"'
+    assert_includes File.binread('Other/Inner.html'), 'href="../README_md.html"'
+  end
+
+  def test_generate_class_after_failed_batch_renders_fresh_pages_sidebar
+    @klass.add_class RDoc::NormalClass, 'Inner'
+    @store.add_file('README.md').parser = RDoc::Parser::Simple
+    FileUtils.mkdir_p 'Klass/Inner.html'
+
+    assert_raise(RDoc::Error) { @g.generate }
+    assert_includes File.binread('Klass.html'), 'href="./README_md.html"'
+
+    @options.main_page = 'README.md'
+    @g.generate_class @klass
+
+    refute_includes File.binread('Klass.html'), 'href="./README_md.html"'
   end
 
   def test_generate_method_source_ids_distinguish_class_and_instance_methods
