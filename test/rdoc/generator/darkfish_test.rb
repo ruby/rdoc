@@ -235,7 +235,7 @@ class RDocGeneratorDarkfishTest < RDoc::TestCase
     assert_not_include index_html, 'This is the API documentation for My awesome Ruby project.'
   end
 
-  def test_generate_does_not_create_page_file_for_main_page
+  def test_generate_redirects_legacy_main_page_without_duplicating_content
     top_level = @store.add_file("README.rdoc", parser: RDoc::Parser::Simple)
     top_level.comment = "= Main Page\nThis is the main page content."
 
@@ -247,8 +247,48 @@ class RDocGeneratorDarkfishTest < RDoc::TestCase
     @g.generate
 
     assert_file "index.html"
-    refute File.exist?("README_rdoc.html"), "main_page should not be generated as a separate page"
+    redirect = File.read("README_rdoc.html")
+    assert_include redirect, '<meta http-equiv="refresh" content="0; url=index.html">'
+    assert_include redirect, '<a href="index.html">'
+    assert_not_include redirect, "This is the main page content."
+    assert_include File.read("index.html"), "This is the main page content."
     assert_file "OTHER_rdoc.html"
+  end
+
+  def test_generate_nested_main_page_redirects_to_root_index
+    page = @store.add_file("guide/getting-started/INTRO.rdoc", parser: RDoc::Parser::Simple)
+    page.comment = "= Getting Started"
+    @options.main_page = page.full_name
+
+    @g.generate
+
+    redirect = File.read("guide/getting-started/INTRO_rdoc.html")
+    assert_include redirect, '<a href="../../index.html">'
+    assert_include redirect, '<meta http-equiv="refresh" content="0; url=../../index.html">'
+  end
+
+  def test_generate_does_not_redirect_the_index_to_itself
+    page = @store.add_file("index", parser: RDoc::Parser::Simple)
+    page.comment = "= Main Page"
+    @options.main_page = page.full_name
+
+    @g.generate
+
+    assert_include File.read("index.html"), "Main Page"
+    assert_not_include File.read("index.html"), 'http-equiv="refresh"'
+  end
+
+  def test_generate_keeps_class_documentation_at_colliding_legacy_url
+    page = @store.add_file("Guide.rdoc", parser: RDoc::Parser::Simple)
+    page.comment = "= Main Page"
+    @options.main_page = page.full_name
+    @top_level.add_class RDoc::NormalClass, "Guide_rdoc"
+
+    @g.generate
+
+    content = File.read("Guide_rdoc.html")
+    assert_not_include content, 'http-equiv="refresh"'
+    assert_include content, "Guide_rdoc"
   end
 
   def test_generate_sidebar_links_main_page_to_index_html
