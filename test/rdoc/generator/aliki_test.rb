@@ -100,6 +100,17 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_include content, '<h3 id="public-instance-utilities-methods">'
   end
 
+  def test_constant_anchors_clear_sticky_header
+    @klass.add_constant RDoc::Constant.new('FOO', '1', '')
+
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    # .anchor-link:target carries the scroll-margin-top that offsets the header
+    assert_include content, '<dt id="FOO" class="anchor-link">FOO</dt>'
+  end
+
   def test_write_style_sheet_copies_css_and_js_only
     @g.generate
 
@@ -262,6 +273,44 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_match %r{<nav id="sidebar-navigation" role="navigation" hidden>}, index
     assert_match %r{<aside id="table-of-contents" class="table-of-contents"}, index
     assert_match %r{<main role="main">}, index
+  end
+
+  def test_generate_method_source_ids_distinguish_class_and_instance_methods
+    klass = @top_level.add_class RDoc::NormalClass, 'Twins'
+
+    [true, false].each do |singleton|
+      meth = RDoc::AnyMethod.new 'parse', singleton: singleton
+      meth.collect_tokens(:ruby)
+      meth.add_token({ line_no: 1, char_no: 0, kind: :on_ident, text: 'parse' })
+      meth.record_location @top_level
+      klass.add_method meth
+    end
+
+    @store.complete :private
+    @g.generate
+
+    content = File.binread('Twins.html')
+
+    assert_include content, 'id="method-c-parse-source"'
+    assert_include content, 'id="method-i-parse-source"'
+
+    ids = content.scan(/\sid="([^"]*)"/).flatten
+    assert_empty ids.tally.select { |_, count| count > 1 }.keys
+  end
+
+  def test_generate_no_duplicate_legacy_anchor_ids
+    fatal = @top_level.add_class RDoc::NormalClass, 'fatal'
+    fatal.add_comment "Fatal error", @top_level
+    fatal.add_section 'foo', comment('Foo section', @top_level)
+    @store.complete :private
+
+    @g.generate
+
+    html = File.binread('fatal.html')
+    ids = html.scan(/\bid="([^"]+)"/).flatten
+    assert_include ids, 'class-fatal'
+    assert_include ids, 'foo'
+    assert_equal [], ids.select { |id| ids.count(id) > 1 }.uniq
   end
 
   def test_shared_class_navigation
