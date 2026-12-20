@@ -29,7 +29,9 @@
     </ol>
   <% end %>
 
+  <%- if klass.legacy_aref != klass.aref %>
   <span id="<%= h klass.legacy_aref %>" class="legacy-anchor"></span>
+  <%- end %>
   <h1 id="<%= h klass.aref %>" class="anchor-link <%= klass.type %> page-title">
     <span class="page-title-kind"><%= klass.type %></span>
     <span class="page-title-name"><%= klass.full_name %></span>
@@ -40,7 +42,9 @@
   </section>
 
   <%- klass.each_section do |section, constants, attributes| %>
+  <%- if section.legacy_aref != section.aref %>
   <span id="<%= section.legacy_aref %>" class="legacy-anchor"></span>
+  <%- end %>
   <section class="documentation-section anchor-link">
     <%- if section.title %>
     <header class="documentation-section-title">
@@ -59,11 +63,15 @@
     <%- unless constants.empty? %>
     <section class="constants-list">
       <header>
+        <%- if section.title %>
         <h3 id="<%= section.aref %>-constants"><a href="#<%= section.aref %>-constants">Constants</a></h3>
+        <%- else %>
+        <h2 id="<%= section.aref %>-constants"><a href="#<%= section.aref %>-constants">Constants</a></h2>
+        <%- end %>
       </header>
       <dl>
       <%- constants.each do |const| %>
-        <dt id="<%= const.name %>"><%= const.name %></dt>
+        <dt id="<%= const.name %>" class="anchor-link"><%= const.name %></dt>
         <%- if const.comment %>
         <dd>
           <%- if const.mixin_from %>
@@ -84,7 +92,11 @@
     <%- unless attributes.empty? %>
     <section class="attribute-method-details method-section">
       <header>
+        <%- if section.title %>
         <h3 id="<%= section.aref %>-attributes"><a href="#<%= section.aref %>-attributes">Attributes</a></h3>
+        <%- else %>
+        <h2 id="<%= section.aref %>-attributes"><a href="#<%= section.aref %>-attributes">Attributes</a></h2>
+        <%- end %>
       </header>
 
       <%- attributes.each do |attrib| %>
@@ -122,7 +134,11 @@
     <%- next if methods.empty? %>
      <section id="<%= visibility %>-<%= type %>-<%= section.aref %>-method-details" class="method-section anchor-link">
        <header>
+         <%- if section.title %>
          <h3 id="<%= visibility %>-<%= type %>-<%= section.aref %>-methods"><a href="#<%= visibility %>-<%= type %>-<%= section.aref %>-methods"><%= visibility.to_s.capitalize %> <%= type.capitalize %> Methods</a></h3>
+         <%- else %>
+         <h2 id="<%= visibility %>-<%= type %>-<%= section.aref %>-methods"><a href="#<%= visibility %>-<%= type %>-<%= section.aref %>-methods"><%= visibility.to_s.capitalize %> <%= type.capitalize %> Methods</a></h2>
+         <%- end %>
        </header>
 
     <%- methods.each do |method| %>
@@ -171,7 +187,7 @@
         </div>
 
         <%- if method.token_stream %>
-          <div class="method-source-code" id="<%= method.html_name %>-source">
+          <div class="method-source-code" id="<%= method.aref %>-source">
             <pre class="<%= method.source_language %>"><%= method.markup_code %></pre>
           </div>
         <%- end %>

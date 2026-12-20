@@ -78,12 +78,46 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_equal(%w[Klass Klass::A Object], @g.classes.map(&:full_name).sort)
   end
 
+  def test_class_section_heading_levels
+    @klass.add_constant RDoc::Constant.new('DEFAULT', '1', '')
+    @klass.add_attribute RDoc::Attr.new('default_attr', 'R', '')
+
+    @klass.set_current_section 'Utilities', nil
+    @klass.add_constant RDoc::Constant.new('NAMED', '2', '')
+    @klass.add_attribute RDoc::Attr.new('named_attr', 'R', '')
+    @klass.add_method RDoc::AnyMethod.new('named_method')
+
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    assert_include content, '<h2 id="untitled-constants">'
+    assert_include content, '<h2 id="untitled-attributes">'
+    assert_include content, '<h2 id="public-instance-untitled-methods">'
+    assert_include content, '<h2 id="utilities">'
+    assert_include content, '<h3 id="utilities-constants">'
+    assert_include content, '<h3 id="utilities-attributes">'
+    assert_include content, '<h3 id="public-instance-utilities-methods">'
+  end
+
+  def test_constant_anchors_clear_sticky_header
+    @klass.add_constant RDoc::Constant.new('FOO', '1', '')
+
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    # .anchor-link:target carries the scroll-margin-top that offsets the header
+    assert_include content, '<dt id="FOO" class="anchor-link">FOO</dt>'
+  end
+
   def test_write_style_sheet_copies_css_and_js_only
     @g.generate
 
     # Aliki should have these assets
     assert_file 'css/rdoc.css'
     assert_file 'js/aliki.js'
+    assert_file 'js/navigation.js'
     assert_file 'js/search_controller.js'
     assert_file 'js/search_navigation.js'
     assert_file 'js/search_ranker.js'
@@ -239,6 +273,75 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_match %r{<nav id="sidebar-navigation" role="navigation" hidden>}, index
     assert_match %r{<aside id="table-of-contents" class="table-of-contents"}, index
     assert_match %r{<main role="main">}, index
+  end
+
+  def test_generate_method_source_ids_distinguish_class_and_instance_methods
+    klass = @top_level.add_class RDoc::NormalClass, 'Twins'
+
+    [true, false].each do |singleton|
+      meth = RDoc::AnyMethod.new 'parse', singleton: singleton
+      meth.collect_tokens(:ruby)
+      meth.add_token({ line_no: 1, char_no: 0, kind: :on_ident, text: 'parse' })
+      meth.record_location @top_level
+      klass.add_method meth
+    end
+
+    @store.complete :private
+    @g.generate
+
+    content = File.binread('Twins.html')
+
+    assert_include content, 'id="method-c-parse-source"'
+    assert_include content, 'id="method-i-parse-source"'
+
+    ids = content.scan(/\sid="([^"]*)"/).flatten
+    assert_empty ids.tally.select { |_, count| count > 1 }.keys
+  end
+
+  def test_generate_no_duplicate_legacy_anchor_ids
+    fatal = @top_level.add_class RDoc::NormalClass, 'fatal'
+    fatal.add_comment "Fatal error", @top_level
+    fatal.add_section 'foo', comment('Foo section', @top_level)
+    @store.complete :private
+
+    @g.generate
+
+    html = File.binread('fatal.html')
+    ids = html.scan(/\bid="([^"]+)"/).flatten
+    assert_include ids, 'class-fatal'
+    assert_include ids, 'foo'
+    assert_equal [], ids.select { |id| ids.count(id) > 1 }.uniq
+  end
+
+  def test_shared_class_navigation
+    @klass.add_class RDoc::NormalClass, 'Inner'
+    @g.generate
+
+    data = JSON.parse(File.read('js/search_data.js').delete_prefix('var search_data = ').delete_suffix(';'))['index']
+    assert_include data.map { |entry| entry['full_name'] }, 'Klass::Inner'
+
+    page = File.read('Klass/Inner.html')
+    assert_include page, '<ul id="namespace-navigation" class="link-list nav-list"></ul>'
+    assert_include page, '../js/search_data.js?v='
+    sidebar = page[/<div id="classindex-section".*?<\/nav>/m]
+    assert_not_include sidebar, '<a href="../Klass.html">Klass</a>'
+  end
+
+  def test_navigation_preserves_hidden_namespace_and_omits_hidden_leaf
+    @klass = @top_level.add_class RDoc::NormalClass, 'HiddenRoot'
+    inner = @klass.add_class RDoc::NormalClass, 'Inner'
+    leaf = inner.add_class RDoc::NormalClass, 'Leaf'
+    hidden = @klass.add_class RDoc::NormalClass, 'Hidden'
+    hidden.document_self = false
+    inner.document_self = false
+    @klass.document_self = false
+
+    data = @g.build_search_index
+    names = data.map { |entry| entry[:full_name] }
+    assert_include names, leaf.full_name
+    assert_not_include names, @klass.full_name
+    assert_not_include names, inner.full_name
+    assert_not_include names, hidden.full_name
   end
 
   def test_canonical_url

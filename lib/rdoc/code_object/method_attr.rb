@@ -1,4 +1,7 @@
 # frozen_string_literal: true
+require 'cgi/escape'
+require 'cgi/util' unless defined?(CGI::EscapeExt)
+
 module RDoc
   ##
   # Abstract class representing either a method or an attribute.
@@ -284,9 +287,6 @@ module RDoc
     # HTML id-friendly method/attribute name
 
     def html_name
-      require 'cgi/escape'
-      require 'cgi/util' unless defined?(CGI::EscapeExt)
-
       CGI.escape(@name.gsub('-', '-2D')).gsub('%', '-').sub(/^-/, '')
     end
 
