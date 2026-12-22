@@ -3,6 +3,7 @@
 require 'socket'
 require 'json'
 require 'erb'
+require 'ipaddr'
 require 'set'
 require 'uri'
 
@@ -51,10 +52,13 @@ module RDoc
     STATUS_TEXTS = {
       200 => 'OK',
       400 => 'Bad Request',
+      403 => 'Forbidden',
       404 => 'Not Found',
       405 => 'Method Not Allowed',
       500 => 'Internal Server Error',
     }.freeze
+
+    REQUEST_HEADERS = %w[host sec-fetch-site sec-fetch-mode].freeze # :nodoc:
 
     class FileChanges # :nodoc:
       attr_reader :changed_files, :removed_files
@@ -175,12 +179,28 @@ module RDoc
         return write_response(client, 400, 'text/plain', 'Bad Request')
       end
 
+      headers = {}
       while (line = client.gets("\n"))
         break if line.strip.empty?
+
+        name, value = line.split(':', 2)
+        name = name.strip.downcase
+        headers[name] = value.strip if value && REQUEST_HEADERS.include?(name)
       end
 
       unless method == 'GET'
         return write_response(client, 405, 'text/plain', 'Method Not Allowed')
+      end
+
+      if headers['host'] && !local_host?(headers['host'])
+        return write_response(client, 403, 'text/plain', 'Forbidden')
+      end
+
+      # Another site may link to a page here, but may not load one as a
+      # script, style or image.  Browsers also enforce this through the
+      # Cross-Origin-Resource-Policy header; this keeps the data on the server.
+      if headers['sec-fetch-site'] == 'cross-site' && headers['sec-fetch-mode'] != 'navigate'
+        return write_response(client, 403, 'text/plain', 'Forbidden')
       end
 
       if path.start_with?('/__') || %r{\A/(?:css|js)/}.match?(path)
@@ -202,6 +222,25 @@ module RDoc
     HTML
     ensure
       client.close rescue nil
+    end
+
+    ##
+    # Returns true if +host+, the value of a Host header, is +localhost+, a
+    # name under <tt>.localhost</tt> or an IP address.  The server binds
+    # 127.0.0.1 only, so a request with a name that is not local came
+    # through something else, such as a web page that pointed its own name
+    # at 127.0.0.1 (DNS rebinding) or a tunnel, and is refused.
+
+    def local_host?(host)
+      host = host.downcase
+      name = host[/\A\[(.*)\](?::\d+)?\z/, 1] || host.sub(/:\d+\z/, '').chomp('.')
+
+      return true if name == 'localhost' || name.end_with?('.localhost')
+
+      IPAddr.new(name)
+      true
+    rescue IPAddr::Error
+      false
     end
 
     ##
@@ -231,6 +270,9 @@ module RDoc
       header = +"HTTP/1.1 #{status} #{STATUS_TEXTS[status] || 'Unknown'}\r\n"
       header << "Content-Type: #{content_type}\r\n"
       header << "Content-Length: #{body_bytes.bytesize}\r\n"
+      # js/search_data.js runs as a script, so without this any web page
+      # could load it with a <script> tag and read the project's index.
+      header << "Cross-Origin-Resource-Policy: same-origin\r\n"
       header << "Connection: close\r\n"
       header << "\r\n"
 

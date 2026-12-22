@@ -79,6 +79,69 @@ class RDocServerTest < RDoc::TestCase
     assert_equal 'text/html', content_type
   end
 
+  def test_request_with_local_host
+    with_running_server do |port|
+      [
+        'localhost', "LOCALHOST:#{port}", 'localhost.', 'foo.localhost',
+        '127.0.0.1', "127.0.0.2:#{port}", "[::1]:#{port}", '0.0.0.0',
+      ].each do |host|
+        assert_equal '200', get(port, '/Example.html', 'Host' => host).code, host
+      end
+    end
+  end
+
+  def test_request_with_other_host
+    with_running_server do |port|
+      [
+        'evil.example', "evil.example:#{port}",
+        'localhost.evil.example', '127.0.0.1.evil.example',
+      ].each do |host|
+        res = get(port, '/js/search_data.js', 'Host' => host)
+
+        assert_equal '403', res.code, host
+        assert_not_include res.body, 'Example'
+      end
+    end
+  end
+
+  def test_response_cross_origin_resource_policy
+    with_running_server do |port|
+      %w[/__status /Example.html /css/rdoc.css /js/aliki.js /js/search_data.js /missing.html].each do |path|
+        assert_equal 'same-origin', get(port, path)['Cross-Origin-Resource-Policy'], path
+      end
+    end
+  end
+
+  def test_request_cross_site_subresource
+    with_running_server do |port|
+      res = get(port, '/js/search_data.js',
+                'Sec-Fetch-Site' => 'cross-site', 'Sec-Fetch-Mode' => 'no-cors')
+
+      assert_equal '403', res.code
+      assert_not_include res.body, 'Example'
+    end
+  end
+
+  def test_request_cross_site_navigation
+    with_running_server do |port|
+      res = get(port, '/Example.html',
+                'Sec-Fetch-Site' => 'cross-site', 'Sec-Fetch-Mode' => 'navigate')
+
+      assert_equal '200', res.code
+    end
+  end
+
+  def test_request_without_host
+    with_running_server do |port|
+      response = TCPSocket.open('127.0.0.1', port) do |socket|
+        socket.write "GET /Example.html HTTP/1.0\r\n\r\n"
+        socket.read
+      end
+
+      assert_match %r{\AHTTP/1\.1 200 }, response
+    end
+  end
+
   def test_check_for_changes_parses_and_reloads_rbs_signatures
     with_running_server do |port|
       sig_dir = File.join @dir, 'sig'
@@ -153,8 +216,8 @@ class RDocServerTest < RDoc::TestCase
     server_thread&.join
   end
 
-  def get(port, path)
-    Net::HTTP.start('127.0.0.1', port) { |http| http.get(path) }
+  def get(port, path, headers = nil)
+    Net::HTTP.start('127.0.0.1', port) { |http| http.get(path, headers) }
   end
 
   def wait_for(description)
