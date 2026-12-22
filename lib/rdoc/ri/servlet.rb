@@ -100,9 +100,16 @@ module RDoc
       # Serves the asset at the path in +req+ for +generator_name+ via +res+.
 
       def asset(generator_name, req, res)
-        asset_dir = @asset_dirs[generator_name]
+        asset_dir = File.expand_path @asset_dirs[generator_name]
 
-        asset_path = File.join asset_dir, req.path
+        # WEBrick removes "/../" from req.path, but Windows also treats "\" as
+        # a separator, so reject it and check the result stays in asset_dir.
+        asset_path = File.expand_path(File.join(asset_dir, req.path)) unless req.path.match?(/[\\\0]/)
+
+        unless asset_path&.start_with?("#{asset_dir}/") && File.file?(asset_path)
+          raise WEBrick::HTTPStatus::NotFound,
+                "The page <kbd>#{ERB::Util.h req.path}</kbd> was not found"
+        end
 
         if_modified_since req, res, asset_path
 

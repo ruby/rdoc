@@ -91,6 +91,55 @@ class RDocRIServletTest < RDoc::TestCase
     end
   end
 
+  def test_asset_backslash
+    temp_dir do
+      FileUtils.mkdir_p 'assets/css'
+      File.write 'secret.txt', 'OUTSIDE CONTENT'
+
+      # Where "\" is not a separator, this name is a file inside css/, which
+      # the expanded path alone would allow; the backslash check refuses it.
+      File.write 'assets/css/..\\..\\secret.txt', 'INSIDE CONTENT' unless File::ALT_SEPARATOR
+
+      @s.asset_dirs[:darkfish] = 'assets'
+
+      @req.path = '/css/..\\..\\secret.txt'
+
+      @s.do_GET @req, @res
+
+      assert_equal 404, @res.status
+      assert_not_include @res.body.to_s, 'CONTENT'
+    end
+  end
+
+  def test_asset_outside_asset_dir
+    temp_dir do
+      FileUtils.mkdir_p 'assets/css'
+      File.write 'secret.txt', 'secret'
+
+      @s.asset_dirs[:darkfish] = 'assets'
+
+      @req.path = '/css/../../secret.txt'
+
+      assert_raise WEBrick::HTTPStatus::NotFound do
+        @s.asset :darkfish, @req, @res
+      end
+    end
+  end
+
+  def test_do_GET_asset_missing
+    temp_dir do
+      FileUtils.mkdir 'css'
+
+      @s.asset_dirs[:darkfish] = '.'
+
+      @req.path = '/css/missing.css'
+
+      @s.do_GET @req, @res
+
+      assert_equal 404, @res.status
+    end
+  end
+
   def test_do_GET
     touch_system_cache_path
 
