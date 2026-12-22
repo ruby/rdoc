@@ -64,7 +64,7 @@ module RDoc
       method.comment = an_alias.comment
       method.is_alias_for = self
       method.type_signature_lines = self.type_signature_lines
-      @aliases << method
+      @aliases << method if !context || context == parent
       context.add_method method if context
       method
     end

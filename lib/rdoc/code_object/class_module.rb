@@ -245,12 +245,30 @@ module RDoc
     # See RDoc::Store#complete
 
     def complete(min_visibility)
+      resolve_inherited_aliases
       update_aliases
       remove_nodoc_children
       embed_mixins
       update_includes
       update_extends
       remove_invisible min_visibility
+    end
+
+    ##
+    # Once all files have been parsed, an unmatched alias may refer to an
+    # inherited method even if the subclass later overrode it.
+
+    def resolve_inherited_aliases # :nodoc:
+      return if @unmatched_alias_lists.empty?
+
+      ancestors = each_ancestor.to_a
+      @unmatched_alias_lists.keys.each do |key|
+        ancestor = ancestors.find do |mod|
+          next if mod.module? && key.start_with?('::')
+          mod.methods_hash.key?(key)
+        end
+        resolve_aliases(ancestor.methods_hash[key], key) if ancestor
+      end
     end
 
     ##
