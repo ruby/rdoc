@@ -12,7 +12,7 @@
     </summary>
 
     <ul class="nav-list" role="directory">
-      <%- klass.sort_sections.each do |section| %>
+      <%- klass.sort_sections.select(&:title).each do |section| %>
         <li><a href="#<%= section.aref %>"><%= h section.title %></a></li>
       <%- end %>
     </ul>
