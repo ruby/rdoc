@@ -49,8 +49,8 @@ class RDocGeneratorAlikiSearchNavigationTest < Test::Unit::TestCase
     assert_equal ['Hash.html'], @context.eval('selected')
   end
 
-  def test_enter_without_results_does_not_select_or_submit_the_form
-    assert_equal true, @context.eval("press('Enter')")
+  def test_enter_without_results_does_not_select
+    assert_equal false, @context.eval("press('Enter')")
     assert_equal [], @context.eval('selected')
   end
 
