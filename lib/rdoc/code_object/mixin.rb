@@ -66,18 +66,22 @@ module RDoc
     #   in reverse inclusion order;
     # - if still not found, go up the hierarchy of names.
     #
-    # This method has <code>O(n!)</code> behavior when the module calling
-    # include is referencing nonexistent modules.  Avoid calling #module until
-    # after all the files are parsed.  This behavior is due to ruby's constant
-    # lookup behavior.
-    #
-    # As of the beginning of October, 2011, no gem includes nonexistent modules.
-    #
-    # The Ruby parser passes an already-resolved full-path +name+, so most of this
-    # logic only runs for the C parser, which passes the unresolved local name.
+    # A failed lookup is not cached, as the module may be added later.  A
+    # successful one is, so avoid calling #module until after all the files are
+    # parsed: a closer match may still be added.
 
     def module
+      @module || find_module(Set.new.compare_by_identity)
+    end
+
+    ##
+    # Implements #module.  +visited+ holds the mixins already looked up in this
+    # search, so that each unknown one is only looked up once.  It compares by
+    # identity because Mixin#hash calls #module.
+    #: (Set[Mixin]) -> (ClassModule | String)
+    protected def find_module(visited) # :nodoc:
       return @module if @module
+      return @name unless visited.add?(self)
 
       # search the current context
       return @name unless parent
@@ -89,7 +93,7 @@ module RDoc
       # search the includes before this one, in reverse order
       searched = parent.includes.take_while { |i| i != self }.reverse
       searched.each do |i|
-        inc = i.module
+        inc = i.find_module(visited)
         next if String === inc
         full_name = inc.child_name(@name)
         @module = @store.modules_hash[full_name]
