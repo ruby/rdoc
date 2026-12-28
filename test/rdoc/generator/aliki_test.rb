@@ -250,6 +250,24 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     refute_match %r{<title><script>alert}, content
   end
 
+  def test_class_title_keeps_project_name_close_to_class_name
+    @options.title = 'Documentation for Ruby 3.4'
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    assert_include content, '<title>class Klass (Ruby 3.4 documentation)</title>'
+  end
+
+  def test_class_title_preserves_custom_project_title
+    @options.title = 'My Ruby Project'
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    assert_include content, '<title>class Klass - My Ruby Project</title>'
+  end
+
   def test_generate
     @klass.add_class RDoc::NormalClass, 'Inner'
     @klass.add_comment "Test class documentation", @top_level
