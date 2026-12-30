@@ -718,8 +718,6 @@ module RDoc
     def parse(argv)
       ignore_invalid = true
 
-      argv.insert(0, *ENV['RDOCOPT'].split) if ENV['RDOCOPT']
-
       opts = OptionParser.new do |opt|
         @option_parser = opt
         opt.program_name = File.basename $0
@@ -1221,8 +1219,8 @@ Usage: #{opt.program_name} [options] [names...]
 
       invalid = []
 
-      begin
-        opts.parse! argv
+      parse_args = lambda do |args|
+        opts.parse! args
       rescue OptionParser::ParseError => e
         if %w[--format --ri -r --ri-site -R].include? e.args.first
           raise
@@ -1231,6 +1229,33 @@ Usage: #{opt.program_name} [options] [names...]
         end
 
         retry
+      end
+
+      if ENV['RDOCOPT']
+        env_args = ENV['RDOCOPT'].split
+        parse_args.call env_args
+
+        # Forget the generator from RDOCOPT while parsing the command line, so
+        # that the command line may choose another one.
+        env_generator, @generator = @generator, nil
+        env_op_dir = @op_dir
+        ri_op_dirs = [RI::Paths::HOMEDIR, RI::Paths.site_dir]
+        ri_op_dir = env_op_dir if
+          env_generator && @generator_name == 'ri' && ri_op_dirs.include?(env_op_dir)
+      end
+
+      parse_args.call argv
+
+      if env_args
+        argv.unshift(*env_args)
+
+        # Don't write another generator's output into the ri data directory
+        if ri_op_dir && @generator && @generator != env_generator &&
+           @op_dir.equal?(ri_op_dir)
+          @op_dir = nil
+        end
+
+        @generator ||= env_generator
       end
 
       setup_generator unless @generator
