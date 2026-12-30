@@ -552,6 +552,15 @@ two
     assert_equal expected, doc
   end
 
+  def test_parse_emphasis_star_inside_word
+    doc = parse "un*frigging*believable\n"
+
+    expected = @RM::Document.new(
+      @RM::Paragraph.new("un<em>frigging</em>believable"))
+
+    assert_equal expected, doc
+  end
+
   def test_parse_emphasis_underscore
     doc = parse "it _works_\n"
 
@@ -1215,6 +1224,15 @@ and an extra note.[^2]
 
     expected = @RM::Document.new(
       @RM::Paragraph.new("it *works*"))
+
+    assert_equal expected, doc
+  end
+
+  def test_parse_strong_star_inside_word
+    doc = parse "Café **API**s, re**do** and a **word**\n"
+
+    expected = @RM::Document.new(
+      @RM::Paragraph.new("Café <b>API</b>s, re<b>do</b> and a *word*"))
 
     assert_equal expected, doc
   end
