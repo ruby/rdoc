@@ -45,7 +45,7 @@ module RDoc
     end
 
     def hash # :nodoc:
-      [@name, self.module].hash
+      @name.hash
     end
 
     def inspect # :nodoc:
