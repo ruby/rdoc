@@ -286,8 +286,7 @@ option)
         when "directory"
           next if UNCONDITIONALLY_SKIPPED_DIRECTORIES.include?(rel_file_name)
 
-          basename = File.basename(rel_file_name)
-          next if options.skip_tests && TEST_SUITE_DIRECTORY_NAMES.include?(basename)
+          next if options.skip_tests && test_suite_directory?(rel_file_name)
 
           created_rid = File.join rel_file_name, "created.rid"
           next if File.file? created_rid
@@ -305,6 +304,22 @@ option)
       end
 
       file_list
+    end
+
+    ##
+    # Returns whether +dir+ holds a test suite. A +test+ or +spec+ directory
+    # below a +lib+ directory of the project, such as <tt>lib/rack/test</tt>,
+    # is library code.
+
+    #: (String) -> bool
+    def test_suite_directory?(dir)
+      return false unless TEST_SUITE_DIRECTORY_NAMES.include?(File.basename(dir))
+
+      root = "#{File.expand_path(@options.root)}/"
+      path = File.expand_path(dir)
+      return true unless path.start_with?(root)
+
+      !path.delete_prefix(root).split('/').include?('lib')
     end
 
     ##
