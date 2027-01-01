@@ -100,6 +100,17 @@ class RDocGeneratorAlikiTest < RDoc::TestCase
     assert_include content, '<h3 id="public-instance-utilities-methods">'
   end
 
+  def test_sidebar_sections_skip_untitled_section
+    @klass.set_current_section 'Utilities', nil
+
+    @g.generate
+
+    content = File.binread('Klass.html')
+
+    assert_include content, '<li><a href="#utilities">Utilities</a></li>'
+    assert_not_include content, 'href="#untitled"'
+  end
+
   def test_constant_anchors_clear_sticky_header
     @klass.add_constant RDoc::Constant.new('FOO', '1', '')
 
