@@ -498,6 +498,41 @@ class RDocRDocTest < RDoc::TestCase
     assert_equal [@a], files
   end
 
+  def test_normalized_file_list_with_skipping_tests_enabled_keeps_library_directories
+    library_files = %w[lib/test/unit/a.rb lib/rack/test.rb lib/rack/test/b.rb gems/c/lib/spec/c.rb]
+    test_files = %w[test/a_test.rb spec/a_spec.rb gems/c/test/c_test.rb gems/c/spec/lib/c_spec.rb]
+
+    temp_dir do |dir|
+      (library_files + test_files).each do |file|
+        FileUtils.mkdir_p File.dirname(file)
+        FileUtils.touch file
+      end
+
+      @rdoc.options.skip_tests = true
+      @rdoc.options.root = Pathname(Dir.pwd)
+
+      assert_equal library_files.sort, @rdoc.normalized_file_list(['.']).keys.sort
+      assert_equal library_files.first(3).sort, @rdoc.normalized_file_list(['lib']).keys.sort
+
+      absolute = library_files.map { |file| File.expand_path(file) }
+      assert_equal absolute.sort, @rdoc.normalized_file_list([Dir.pwd]).keys.sort
+    end
+  end
+
+  def test_normalized_file_list_with_skipping_tests_enabled_ignores_lib_above_root
+    temp_dir do
+      FileUtils.mkdir_p 'lib/project/test'
+      FileUtils.touch 'lib/project/a.rb'
+      FileUtils.touch 'lib/project/test/a_test.rb'
+      project = File.expand_path('lib/project')
+
+      @rdoc.options.skip_tests = true
+      @rdoc.options.root = Pathname(project)
+
+      assert_equal [File.join(project, 'a.rb')], @rdoc.normalized_file_list([project]).keys
+    end
+  end
+
   def test_normalized_file_list_with_skipping_tests_disabled
     files = temp_dir do |dir|
       @a = File.expand_path('a.rb')
