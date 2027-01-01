@@ -8,12 +8,14 @@ class RDocOptionsTest < RDoc::TestCase
 
     @options = RDoc::Options.new
     @generators = RDoc::RDoc::GENERATORS.dup
+    @rdocopt = ENV.delete('RDOCOPT')
   end
 
   def teardown
     super
 
     RDoc::RDoc::GENERATORS.replace @generators
+    ENV['RDOCOPT'] = @rdocopt
   end
 
   def test_check_files
@@ -307,6 +309,75 @@ rdoc_include:
   end
 
   def test_parse_formatter
+    e = assert_raise OptionParser::InvalidOption do
+      @options.parse %w[--format darkfish --format ri]
+    end
+
+    assert_equal 'invalid option: --format generator already set to darkfish',
+                 e.message
+  end
+
+  def test_parse_formatter_overrides_rdocopt
+    ENV['RDOCOPT'] = '-f ri'
+
+    [%w[-f darkfish], %w[--fmt darkfish], %w[--format darkfish]].each do |argv|
+      @options = RDoc::Options.new
+
+      out, err = capture_output do
+        @options.parse argv
+      end
+
+      assert_empty out
+      assert_empty err
+      assert_equal 'darkfish', @options.generator_name
+      assert_equal RDoc::Generator::Darkfish, @options.generator
+    end
+  end
+
+  def test_parse_formatter_ri_overrides_rdocopt
+    ENV['RDOCOPT'] = '--format darkfish'
+
+    [%w[--ri], %w[-r], %w[--ri-site], %w[-R]].each do |argv|
+      @options = RDoc::Options.new
+
+      @options.parse argv
+
+      assert_equal RDoc::Generator::RI, @options.generator
+    end
+  end
+
+  def test_parse_formatter_overrides_rdocopt_ri_op_dir
+    %w[--ri --ri-site].each do |env|
+      ENV['RDOCOPT'] = env
+      @options = RDoc::Options.new
+
+      @options.parse %w[-f darkfish]
+
+      assert_equal RDoc::Generator::Darkfish, @options.generator
+      assert_nil @options.op_dir
+    end
+
+    ENV['RDOCOPT'] = '--ri --op somewhere'
+    @options = RDoc::Options.new
+
+    @options.parse %w[-f darkfish]
+
+    assert_equal 'somewhere', @options.op_dir
+  end
+
+  def test_parse_formatter_from_rdocopt
+    ENV['RDOCOPT'] = '--ri'
+
+    @options.parse %w[file.rb]
+
+    assert_equal RDoc::Generator::RI, @options.generator
+    assert_equal RDoc::RI::Paths::HOMEDIR, @options.op_dir
+    assert_equal %w[file.rb], @options.files
+  end
+
+  def test_parse_formatter_twice_with_rdocopt
+    ENV['RDOCOPT'] = '-f ri'
+
     e = assert_raise OptionParser::InvalidOption do
       @options.parse %w[--format darkfish --format ri]
     end
