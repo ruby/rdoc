@@ -33,6 +33,7 @@ rescue Gem::LoadError
 end unless defined?(Rake)
 
 require_relative '../rdoc'
+require_relative 'options'
 require 'rake'
 require 'rake/tasklib'
 
@@ -110,18 +111,20 @@ module RDoc
     attr_accessor :markup
 
     ##
-    # Name of directory to receive the html output files. (default is "html")
+    # Name of directory to receive the html output files. (default is
+    # +op_dir+ in <tt>.rdoc_options</tt> file, or "html")
 
     attr_accessor :rdoc_dir
 
     ##
-    # Title of RDoc documentation. (defaults to rdoc's default)
+    # Title of RDoc documentation. (defaults to +title+ in
+    # <tt>.rdoc_options</tt>, or rdoc's default)
 
     attr_accessor :title
 
     ##
     # Name of file to be used as the main, top level file of the RDoc. (default
-    # is none)
+    # is +main_page+ in <tt>.rdoc_options</tt> file)
 
     attr_accessor :main
 
@@ -195,12 +198,14 @@ module RDoc
     def defaults
       @name = :rdoc
       @rdoc_files = Rake::FileList.new
-      @rdoc_dir = 'html'
-      @main = nil
-      @title = nil
       @template = nil
       @generator = nil
       @options = []
+
+      opts = Options.load_options
+      @rdoc_dir = opts.op_dir || 'html'
+      @main = opts.main_page
+      @title = opts.title
     end
 
     ##

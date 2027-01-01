@@ -20,20 +20,25 @@ class RDocTaskTest < RDoc::TestCase
   end
 
   def test_markup_option
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.markup = "tomdoc"
-    end
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.markup = "tomdoc"
+      end
 
-    assert_equal %w[-o html --markup tomdoc], rdoc_task.option_list
+      assert_equal %w[-o html --markup tomdoc], rdoc_task.option_list
+    end
   end
 
   def test_tasks_creation
-    RDoc::Task.new
-    assert Rake::Task[:rdoc]
-    assert Rake::Task[:clobber_rdoc]
-    assert Rake::Task[:rerdoc]
-    assert Rake::Task[:"rdoc:coverage"]
-    assert_equal ["html/created.rid"], Rake::Task[:rdoc].prerequisites
+    Rake::Task.clear # clear prerequisites in the current directory
+    temp_dir do
+      RDoc::Task.new
+      assert Rake::Task[:rdoc]
+      assert Rake::Task[:clobber_rdoc]
+      assert Rake::Task[:rerdoc]
+      assert Rake::Task[:"rdoc:coverage"]
+      assert_equal ["html/created.rid"], Rake::Task[:rdoc].prerequisites
+    end
   end
 
   def test_rdoc_target_needed_when_options_change
@@ -76,44 +81,52 @@ class RDocTaskTest < RDoc::TestCase
   end
 
   def test_tasks_option_parser
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.title = "Test Tasks Option Parser"
-      rd.main = "README.md"
-      rd.rdoc_files.include("README.md")
-      rd.options << "--all"
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.title = "Test Tasks Option Parser"
+        rd.main = "README.md"
+        rd.rdoc_files.include("README.md")
+        rd.options << "--all"
+      end
+
+      assert_equal "Test Tasks Option Parser", rdoc_task.title
+      assert_equal "README.md", rdoc_task.main
+      assert rdoc_task.rdoc_files.include?("README.md")
+      assert rdoc_task.options.include?("--all")
+
+      args = %w[--all -o html --main README.md] << "--title" << "Test Tasks Option Parser" << "README.md"
+      assert_equal args, rdoc_task.option_list + rdoc_task.rdoc_files
     end
-
-    assert_equal "Test Tasks Option Parser", rdoc_task.title
-    assert_equal "README.md", rdoc_task.main
-    assert rdoc_task.rdoc_files.include?("README.md")
-    assert rdoc_task.options.include?("--all")
-
-    args = %w[--all -o html --main README.md] << "--title" << "Test Tasks Option Parser" << "README.md"
-    assert_equal args, rdoc_task.option_list + rdoc_task.rdoc_files
   end
 
   def test_generator_option
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.generator = "ri"
-    end
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.generator = "ri"
+      end
 
-    assert_equal %w[-o html -f ri], rdoc_task.option_list
+      assert_equal %w[-o html -f ri], rdoc_task.option_list
+    end
   end
 
   def test_main_option
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.main = "README.md"
-    end
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.main = "README.md"
+      end
 
-    assert_equal %w[-o html --main README.md], rdoc_task.option_list
+      assert_equal %w[-o html --main README.md], rdoc_task.option_list
+    end
   end
 
   def test_output_dir_option
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.rdoc_dir = "zomg"
-    end
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.rdoc_dir = "zomg"
+      end
 
-    assert_equal %w[-o zomg], rdoc_task.option_list
+      assert_equal %w[-o zomg], rdoc_task.option_list
+    end
   end
 
   def test_rdoc_task_description
@@ -176,19 +189,36 @@ class RDocTaskTest < RDoc::TestCase
   end
 
   def test_template_option
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.template = "foo"
-    end
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.template = "foo"
+      end
 
-    assert_equal %w[-o html -T foo], rdoc_task.option_list
+      assert_equal %w[-o html -T foo], rdoc_task.option_list
+    end
   end
 
   def test_title_option
-    rdoc_task = RDoc::Task.new do |rd|
-      rd.title = "Test Title Option"
-    end
+    temp_dir do
+      rdoc_task = RDoc::Task.new do |rd|
+        rd.title = "Test Title Option"
+      end
 
-    assert_equal %w[-o html] << "--title" << "Test Title Option", rdoc_task.option_list
+      assert_equal %w[-o html] << "--title" << "Test Title Option", rdoc_task.option_list
+    end
+  end
+
+  def test_loaded_options
+    temp_dir do
+      File.write('.rdoc_options', <<END_YAML)
+op_dir: dir1
+main_page: page1
+title: title1
+END_YAML
+
+      rdoc_task = RDoc::Task.new
+      assert_equal %w[-o dir1 --main page1 --title title1], rdoc_task.option_list
+    end
   end
 
 end if defined?(Rake::Task)
