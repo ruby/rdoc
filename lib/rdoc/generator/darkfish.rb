@@ -392,7 +392,10 @@ module RDoc
         @files.each do |file|
           current = file
 
-          next if file.text? && file.full_name == @options.main_page
+          if file.text? && file.full_name == @options.main_page
+            generate_main_page_redirect file
+            next
+          end
 
           if file.text? and page_file.exist?
             generate_page file
@@ -437,6 +440,34 @@ module RDoc
         error.set_backtrace e.backtrace
 
         raise error
+      end
+
+      # Preserve the published URL the main page had before its content moved
+      # to the index. Internal links and search results still use index.html.
+      def generate_main_page_redirect(file)
+        return if @dry_run || !@file_output
+
+        directory = @outputdir
+        directory += @options.file_path_prefix if @options.file_path_prefix
+        out_file = directory + file.http_url
+        index = @outputdir + 'index.html'
+        return if out_file == index
+        # A document or class with the same filename takes priority.
+        path = out_file.relative_path_from(@outputdir).to_s
+        return if @classes.any? { |klass| klass.path == path } ||
+                  @files.any? { |other| other != file && other.path == path }
+
+        target = index.relative_path_from(out_file.dirname)
+        out_file.dirname.mkpath
+        out_file.write <<~HTML
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>Documentation moved</title>
+          <link rel="canonical" href="#{target}">
+          <meta http-equiv="refresh" content="0; url=#{target}">
+          <a href="#{target}">Go to the documentation</a>
+          <script>location.replace(document.querySelector('a').href + location.search + location.hash);</script>
+        HTML
       end
 
       ##
