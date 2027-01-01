@@ -2818,6 +2818,39 @@ end
     assert_equal ['N'], b.extends.map(&:name)
   end
 
+  def test_new_visibility_changed_before_initialize
+    util_parser <<~RUBY
+      class A
+        class << self
+          private :new
+        end
+        def initialize; end
+        class Nested
+          def initialize; end
+        end
+      end
+      class B
+        private_class_method :new
+        def initialize; end
+      end
+      class C
+        private_class_method :new
+        public_class_method :new
+        def initialize; end
+      end
+      class D
+        private :new
+        def initialize; end
+      end
+    RUBY
+
+    assert_equal :private, @store.find_class_named('A').find_class_method_named('new').visibility
+    assert_equal :public, @store.find_class_named('A::Nested').find_class_method_named('new').visibility
+    assert_equal :private, @store.find_class_named('B').find_class_method_named('new').visibility
+    assert_equal :public, @store.find_class_named('C').find_class_method_named('new').visibility
+    assert_equal :public, @store.find_class_named('D').find_class_method_named('new').visibility
+  end
+
   def test_visibility_methods_suppressed_within_block
     util_parser <<~RUBY
       class A
