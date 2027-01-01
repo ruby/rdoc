@@ -1071,16 +1071,23 @@ module RDoc
     # Tries to resolve unmatched aliases when a method or attribute has just
     # been added.
 
-    def resolve_aliases(added)
-      # resolve any pending unmatched aliases
-      key = added.pretty_name
-      unmatched_alias_list = @unmatched_alias_lists[key]
-      return unless unmatched_alias_list
-      unmatched_alias_list.each do |unmatched_alias|
-        added.add_alias unmatched_alias, self
-        @external_aliases.delete unmatched_alias
+    def resolve_aliases(added, key = added.pretty_name)
+      pending = @unmatched_alias_lists.delete(key)
+      return unless pending
+
+      # A definition later in the same class body cannot be the target.
+      # Keep matching forward references across files and reopened classes.
+      if added.parent == self && @line && added.line
+        inherited, pending = pending.partition do |a|
+          a.file == added.file && a.line && a.line.between?(@line, added.line)
+        end
+        @unmatched_alias_lists[key] = inherited unless inherited.empty?
       end
-      @unmatched_alias_lists.delete key
+
+      pending.each do |an_alias|
+        added.add_alias an_alias, self
+        @external_aliases.delete an_alias
+      end
     end
 
     ##

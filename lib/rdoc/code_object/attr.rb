@@ -52,7 +52,7 @@ module RDoc
       new_attr.visibility = self.visibility
       new_attr.is_alias_for = self
       new_attr.type_signature_lines = self.type_signature_lines
-      @aliases << new_attr
+      @aliases << new_attr if context == parent
       context.add_attribute new_attr
       new_attr
     end

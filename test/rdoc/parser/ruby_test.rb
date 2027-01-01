@@ -1765,6 +1765,93 @@ end
     assert_equal :private, bar2.visibility
   end
 
+  def test_alias_of_inherited_method_before_override
+    util_parser <<~RUBY
+      class Parent
+        def run(original); end
+      end
+
+      class Child < Parent
+        alias original_run run
+        alias another_run original_run
+        def run(replacement); end
+        alias_method :new_run, :run
+      end
+    RUBY
+    @store.complete :public
+
+    parent, child = @top_level.classes
+    original = parent.find_method('run', false)
+    inherited = child.find_method('original_run', false)
+    assert_same original, inherited.is_alias_for
+    assert_equal '(original)', inherited.params
+    assert_same inherited, child.find_method('another_run', false).is_alias_for
+    assert_empty child.external_aliases
+    assert_empty child.unmatched_alias_lists
+    assert_empty original.aliases
+    assert_same child.find_method('run', false), child.find_method('new_run', false).is_alias_for
+  end
+
+  def test_alias_before_override_with_unknown_ancestor
+    util_parser <<~RUBY
+      class Child < Unknown
+        alias original_run run
+        def run; end
+      end
+    RUBY
+    @store.complete :public
+
+    child = @top_level.classes.first
+    assert_nil child.find_method('original_run', false)
+    assert_equal ['original_run'], child.external_aliases.map(&:name)
+  end
+
+  def test_alias_of_included_attribute_before_override
+    util_parser <<~RUBY
+      module Defaults
+        attr_reader :name
+      end
+
+      class Child
+        include Defaults
+        alias_method :original_name, :name
+        def name; end
+      end
+    RUBY
+    @store.complete :public
+
+    original = @top_level.modules.first.find_attribute('name', false)
+    inherited = @top_level.classes.first.find_attribute('original_name', false)
+    assert_not_nil inherited
+    assert_same original, inherited.is_alias_for
+    assert_empty original.aliases
+  end
+
+  def test_alias_of_inherited_singleton_method_before_override
+    util_parser <<~RUBY
+      module Extra
+        def self.run; end
+      end
+
+      class Parent
+        def self.run; end
+      end
+
+      class Child < Parent
+        include Extra
+        class << self
+          alias original_run run
+          def run; end
+        end
+      end
+    RUBY
+    @store.complete :public
+
+    parent, child = @top_level.classes
+    inherited = child.find_method('original_run', true)
+    assert_same parent.find_method('run', true), inherited.is_alias_for
+  end
+
   def test_invalid_alias_method
     util_parser <<~RUBY
       class Foo
