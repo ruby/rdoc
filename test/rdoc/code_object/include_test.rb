@@ -96,6 +96,36 @@ class RDocIncludeTest < XrefTestCase
     assert_equal [m1_m2_m4, m1_m2, m1, @object, 'BasicObject'], m1_k3.ancestors
   end
 
+  def test_module_many_unknown_includes
+    klass = @xref_data.add_class RDoc::NormalClass, 'ManyUnknown'
+    includes = Array.new 30 do |i|
+      klass.add_include RDoc::Include.new("Unknown#{i}", nil)
+    end
+
+    # Count lookups instead of measuring time, and stop early: without a limit
+    # exponential behavior would run practically forever.
+    lookups = 0
+    modules_hash = @store.modules_hash
+    @store.define_singleton_method :modules_hash do
+      lookups += 1
+      raise 'too many module lookups' if lookups > 1_000
+      modules_hash
+    end
+
+    assert_equal 'Unknown29', includes.last.module
+  end
+
+  def test_module_added_after_lookup
+    klass = @xref_data.add_class RDoc::NormalClass, 'IncludesLater'
+    incl = klass.add_include RDoc::Include.new('Later', nil)
+
+    assert_equal 'Later', incl.module
+
+    later = @xref_data.add_module RDoc::NormalModule, 'Later'
+
+    assert_equal later, incl.module
+  end
+
   def test_store_equals
     incl = RDoc::Include.new 'M', nil
     incl.record_location RDoc::TopLevel.new @top_level.name
