@@ -96,6 +96,28 @@ class RDocIncludeTest < XrefTestCase
     assert_equal [m1_m2_m4, m1_m2, m1, @object, 'BasicObject'], m1_k3.ancestors
   end
 
+  def test_duplicate_mixins_with_different_resolution_states
+    [RDoc::Include, RDoc::Extend].each do |klass|
+      resolved = klass.new 'M1', nil
+      resolved.parent = @m1
+      resolved.store = @store
+      unresolved = klass.new 'M1', nil
+
+      assert_equal @m1, resolved.module
+      assert_equal resolved, unresolved
+      assert_equal resolved.hash, unresolved.hash
+      assert_equal [resolved], [resolved, unresolved].uniq
+      assert_equal [unresolved], [unresolved, resolved].uniq
+
+      different = klass.new 'M2', nil
+      assert_equal [resolved, different], [resolved, different, unresolved].uniq
+    end
+
+    included = RDoc::Include.new 'M1', nil
+    extended = RDoc::Extend.new 'M1', nil
+    assert_equal [included, extended], [included, extended].uniq
+  end
+
   def test_store_equals
     incl = RDoc::Include.new 'M', nil
     incl.record_location RDoc::TopLevel.new @top_level.name
