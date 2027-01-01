@@ -330,7 +330,13 @@ module RDoc
         breadcrumb = # used in templates
         breadcrumb = generate_nesting_namespaces_breadcrumb(current, rel_prefix)
 
-        @title = "#{klass.type} #{klass.full_name} - #{@options.title}"
+        title = @options.title
+        if title&.start_with?('Documentation for ')
+          title = "#{title.delete_prefix('Documentation for ')} documentation"
+          @title = "#{klass.type} #{klass.full_name} (#{title})"
+        else
+          @title = "#{klass.type} #{klass.full_name} - #{title}"
+        end
 
         debug_msg "  rendering #{out_file}"
         render_template template_file, out_file do |io|
