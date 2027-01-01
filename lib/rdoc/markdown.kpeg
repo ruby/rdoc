@@ -298,7 +298,7 @@
   # Wraps `text` in emphasis for rdoc inline formatting
 
   def emphasis text
-    if text =~ /\A[a-z\d.\/]+\z/i then
+    if text =~ /\A[a-z\d.\/]+\z/i and not inside_word?(text.size + 2) then
       "_#{text}_"
     else
       "<em>#{text}</em>"
@@ -339,6 +339,21 @@
     else
       @extensions -= [name]
     end
+  end
+
+  ##
+  # Is the emphasis of +length+ characters that was just parsed part of a word,
+  # like <code>**A**PI</code>? The short RDoc markup, <code>*A*</code>, only works
+  # for whole words. Emphasis with underscores is never part of a word.
+
+  def inside_word? length # :nodoc:
+    # Positions are byte offsets, see ByteRuntime
+    return false unless pos and string.byteslice(pos - 1) == "*"
+
+    before = string.byteslice(pos - length - 1) if pos > length
+    after  = string.byteslice(pos)
+
+    [before, after].compact.any? { |byte| byte.b.match?(/[a-z\d]/i) }
   end
 
   ##
@@ -501,7 +516,7 @@
   # Wraps `text` in strong markup for rdoc inline formatting
 
   def strong text
-    if text =~ /\A[a-z\d.\/-]+\z/i then
+    if text =~ /\A[a-z\d.\/-]+\z/i and not inside_word?(text.size + 4) then
       "*#{text}*"
     else
       "<b>#{text}</b>"
