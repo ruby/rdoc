@@ -28,7 +28,7 @@ module RDoc
       attr_accessor :type
 
       # Items in the list
-      #: Array[ListItem]
+      #: Array[ListItem | Paragraph]
       attr_reader :items
 
       # Creates a new list of +type+ with +items+. Valid list types are:
@@ -40,7 +40,7 @@ module RDoc
       end
 
       # Appends +item+ to the list
-      #: (ListItem) -> void
+      #: (ListItem | Paragraph) -> void
       def <<(item)
         @items << item
       end
@@ -68,7 +68,7 @@ module RDoc
       end
 
       # Returns the last item in the list
-      #: () -> ListItem?
+      #: () -> (ListItem | Paragraph)?
       def last
         @items.last
       end

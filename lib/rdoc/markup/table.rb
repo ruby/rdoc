@@ -13,10 +13,10 @@ module RDoc
       attr_accessor :align
 
       # Body texts of each column
-      #: Array[String]
+      #: Array[Array[String]]
       attr_accessor :body
 
-      #: (Array[String], Array[Symbol?], Array[String]) -> void
+      #: (Array[String], Array[Symbol?], Array[Array[String]]) -> void
       def initialize(header, align, body)
         @header, @align, @body = header, align, body
       end
