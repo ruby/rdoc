@@ -5,17 +5,17 @@ module RDoc
     # A section of text that is added to the output document as-is
     class Raw < Element
       # The component parts of the raw text
-      #: Array[String]
+      #: Array[String | Element | Heading | Rule]
       attr_reader :parts
 
       # Creates a new Raw containing +parts+
-      #: (*String) -> void
+      #: (*String | Element | Heading | Rule) -> void
       def initialize(*parts)
         @parts = parts
       end
 
       # Appends +text+
-      #: (String) -> void
+      #: (String | Element | Heading | Rule) -> void
       def <<(text)
         @parts << text
       end

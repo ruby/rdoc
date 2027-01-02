@@ -34,7 +34,7 @@ module RDoc
 
         private
 
-        #: () -> Boolean
+        #: () -> bool
         def materialized?
           !@source
         end

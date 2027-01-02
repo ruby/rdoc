@@ -114,7 +114,7 @@ module RDoc
       # Examples (with context being method #bar):
       #   "Hello World" -> "method-i-bar-hello-world"
       #
-      #: (RDoc::Context?) -> String
+      #: ((RDoc::CodeObject | RDoc::Context::Section | RDoc::Parser::ChangeLog::Git::LogEntry)?) -> String
       def label(context = nil)
         result = +""
         result << "#{context.aref}-" if context&.respond_to?(:aref)
@@ -134,7 +134,7 @@ module RDoc
       #   "hello"       -> "class-Foo-label-hello"
       #   "Hello World" -> "class-Foo-label-Hello+World"
       #
-      #: (RDoc::Context?) -> String
+      #: ((RDoc::CodeObject | RDoc::Context::Section | RDoc::Parser::ChangeLog::Git::LogEntry)?) -> String
       def legacy_label(context = nil)
         result = +""
         if context&.respond_to?(:legacy_aref)
